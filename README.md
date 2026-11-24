@@ -1,34 +1,49 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/bitwarden/brand/main/screenshots/apps-combo-logo.png" alt="Bitwarden" />
-</p>
-<p align="center">
-  <a href="https://github.com/bitwarden/clients/actions/workflows/build-browser.yml?query=branch:main" target="_blank"><img src="https://github.com/bitwarden/clients/actions/workflows/build-browser.yml/badge.svg?branch=main" alt="GitHub Workflow browser build on main" /></a>
-  <a href="https://github.com/bitwarden/clients/actions/workflows/build-cli.yml?query=branch:main" target="_blank"><img src="https://github.com/bitwarden/clients/actions/workflows/build-cli.yml/badge.svg?branch=main" alt="GitHub Workflow CLI build on main" /></a>
-  <a href="https://github.com/bitwarden/clients/actions/workflows/build-desktop.yml?query=branch:main" target="_blank"><img src="https://github.com/bitwarden/clients/actions/workflows/build-desktop.yml/badge.svg?branch=main" alt="GitHub Workflow desktop build on main" /></a>
-  <a href="https://github.com/bitwarden/clients/actions/workflows/build-web.yml?query=branch:main" target="_blank"><img src="https://github.com/bitwarden/clients/actions/workflows/build-web.yml/badge.svg?branch=main" alt="GitHub Workflow web build on main" /></a>
-</p>
+# tinyTouch Vault
 
----
+Source code of **tinyTouch Vault**, a browser extension that manages the passwords and
+passkeys in your Bitwarden account and unlocks your vault with a tinyTouch fingerprint
+device.
 
-# Bitwarden Client Applications
+> tinyTouch Vault is a modified version of the open-source Bitwarden browser extension
+> ([bitwarden/clients](https://github.com/bitwarden/clients)). It is not made, endorsed or
+> supported by Bitwarden, Inc. "Bitwarden" is a trademark of Bitwarden, Inc. Please do not
+> contact Bitwarden about this extension.
 
-This repository houses all Bitwarden client applications except the mobile applications ([iOS](https://github.com/bitwarden/ios) | [android](https://github.com/bitwarden/android)).
+## What it adds
 
-Please refer to the [Clients section](https://contributing.bitwarden.com/getting-started/clients/) of the [Contributing Documentation](https://contributing.bitwarden.com/) for build instructions, recommended tooling, code style tips, and lots of other great information to get you started.
+- **Unlock with a touch.** When the vault is locked and you ask to fill a login, touch your
+  tinyTouch and the vault unlocks. Setup asks for your master password once.
+- **Sign in with the passkey stored on your tinyTouch**, from the extension itself.
 
-## Related projects:
+See [TINYTOUCH_VAULT.md](TINYTOUCH_VAULT.md) for how these work and which files changed.
 
-- [bitwarden/server](https://github.com/bitwarden/server): The core infrastructure backend (API, database, Docker, etc).
-- [bitwarden/ios](https://github.com/bitwarden/ios): Bitwarden iOS Password Manager & Authenticator apps.
-- [bitwarden/android](https://github.com/bitwarden/android): Bitwarden Android Password Manager & Authenticator apps.
-- [bitwarden/directory-connector](https://github.com/bitwarden/directory-connector): A tool for syncing a directory (AD, LDAP, Azure, G Suite, Okta) to an organization.
+## Requirements
 
-# We're Hiring!
+- A tinyTouch device and the tinyTouch desktop app for macOS.
+- A Bitwarden account (bitwarden.com, bitwarden.eu or a self-hosted server).
 
-Interested in contributing in a big way? Consider joining our team! We're hiring for many positions. Please take a look at our [Careers page](https://bitwarden.com/careers/) to see what opportunities are [currently open](https://bitwarden.com/careers/#open-positions) as well as what it's like to work at Bitwarden.
+## Build the extension
 
-# Contribute
+Node.js and npm versions follow `package.json`.
 
-Code contributions are welcome! Please commit any pull requests against the `main` branch. Learn more about how to contribute by reading the [Contributing Guidelines](https://contributing.bitwarden.com/contributing/). Check out the [Contributing Documentation](https://contributing.bitwarden.com/) for how to get started with your first contribution.
+```sh
+npm ci
+npm run build:prod:chrome --workspace @bitwarden/browser
+```
 
-Security audits and feedback are welcome. Please open an issue or email us privately if the report is sensitive in nature. You can read our security policy in the [`SECURITY.md`](SECURITY.md) file.
+The unpacked extension is written to `apps/browser/build/`.
+
+This repository keeps the layout of the upstream project so the extension builds the same
+way. Only the browser extension in `apps/browser` is part of tinyTouch Vault. The other
+upstream apps are kept unchanged because the build shares code with them. Code under the
+Bitwarden License (`bitwarden_license/`) is not included.
+
+## License
+
+GNU General Public License v3.0, like the upstream code. See [LICENSE_GPL.txt](LICENSE_GPL.txt)
+and [LICENSE.txt](LICENSE.txt).
+
+## Privacy and contact
+
+- Privacy policy: <https://mr-old-youtube.github.io/tinytouch-vault/privacy-policy.html>
+- Contact: <mrold.youtuber@icloud.com>
