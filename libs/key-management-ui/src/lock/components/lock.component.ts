@@ -150,12 +150,19 @@ export class LockComponent implements OnInit, OnDestroy {
 
   formGroup: FormGroup | null = null;
 
+  /** Touch attempts in a row before tinyTouch waits for a click (each one lasts up to ~14 s). */
+  private static readonly SECURITY_KEY_ATTEMPTS = 5;
+
   // Browser extension properties:
   shouldClosePopout = false;
   protected securityKeyRequest: AbortController | null = null;
   protected securityKeyAvailable = false;
   protected securityKeyFailed = false;
+  /** The last attempt ended because the touch was not recognized or never came. */
+  protected securityKeyNotRecognized = false;
   protected readonly securityKeyReady = signal(false);
+  /** The previous touch was rejected and the sensor is asking again. */
+  protected readonly securityKeyRejected = signal(false);
 
   // Desktop properties:
   private deferFocus: boolean | null = null;
@@ -350,7 +357,7 @@ export class LockComponent implements OnInit, OnDestroy {
       );
       if (!unlock) {
         const bound = await this.lockComponentService.hasLocalSecurityKeyBinding?.(account.id);
-        if (this.activeAccount === account) this.securityKeyAvailable = !!bound;
+        if (this.activeAccount === account) {this.securityKeyAvailable = !!bound;}
         return false;
       }
       if (this.securityKeyRequest || this.activeAccount !== account || this.destroyRef.destroyed) {
@@ -359,14 +366,44 @@ export class LockComponent implements OnInit, OnDestroy {
 
       this.securityKeyAvailable = true;
       this.securityKeyFailed = false;
+      this.securityKeyNotRecognized = false;
+      this.securityKeyRejected.set(false);
       this.securityKeyRequest = request;
       this.securityKeyReady.set(false);
       this.loading = false;
-      const userKey = await unlock(request.signal, () => {
+      const onTouchReady = () => {
         if (this.securityKeyRequest === request && !request.signal.aborted) {
           this.securityKeyReady.set(true);
         }
-      });
+      };
+
+      // Keep asking for the finger after a wrong finger or a missed touch, so the person does
+      // not have to click again. Other failures (app or device unavailable, link changed) stop.
+      let userKey: UserKey | undefined;
+      for (let attempt = 1; userKey === undefined; attempt++) {
+        try {
+          userKey = await unlock(request.signal, onTouchReady);
+        } catch (error) {
+          const code = securityKeyErrorCode(error);
+          const retry =
+            !request.signal.aborted &&
+            this.activeAccount === account &&
+            this.securityKeyRequest === request &&
+            attempt < LockComponent.SECURITY_KEY_ATTEMPTS &&
+            (code === "touchRejected" || code === "timeout" || code === "busy");
+          if (!retry) {
+            this.securityKeyNotRecognized = code === "touchRejected" || code === "timeout";
+            throw error;
+          }
+          this.securityKeyReady.set(false);
+          if (code === "touchRejected") {
+            this.securityKeyRejected.set(true);
+          }
+          if (code === "busy") {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
+        }
+      }
       if (!request.signal.aborted && this.activeAccount === account) {
         await this.unlockService.unlockWithDecryptedUserKey(account.id, userKey);
       }
@@ -378,6 +415,7 @@ export class LockComponent implements OnInit, OnDestroy {
       if (this.securityKeyRequest === request) {
         this.securityKeyRequest = null;
         this.securityKeyReady.set(false);
+        this.securityKeyRejected.set(false);
       }
     }
     return true;
@@ -393,6 +431,7 @@ export class LockComponent implements OnInit, OnDestroy {
     this.securityKeyRequest?.abort();
     this.securityKeyRequest = null;
     this.securityKeyReady.set(false);
+    this.securityKeyRejected.set(false);
   }
 
   private resetDataOnActiveAccountChange() {
@@ -911,4 +950,10 @@ export class LockComponent implements OnInit, OnDestroy {
         );
     }
   }
+}
+
+/** Error code from the tinyTouch Native Messaging host (for example "touchRejected"), if any. */
+function securityKeyErrorCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : undefined;
 }

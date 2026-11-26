@@ -62,6 +62,12 @@
   "unlockWithTinyTouch": {
     "message": "Mở khóa bằng tinyTouch"
   },
+  "tinyTouchFingerNotRecognized": {
+    "message": "Vân tay chưa khớp. Chạm lại tinyTouch."
+  },
+  "tinyTouchTouchNotRecognized": {
+    "message": "tinyTouch chưa nhận được vân tay. Bấm để thử lại hoặc dùng mật khẩu chính bên dưới."
+  },
   "tinyTouchUnlockUnsuccessful": {
     "message": "tinyTouch chưa mở được kho. Kiểm tra app đang chạy và thiết bị đã kết nối, rồi thử lại."
   },

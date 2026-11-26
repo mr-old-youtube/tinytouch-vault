@@ -15,6 +15,26 @@ type Response = {
 
 type NativeFrame = Partial<Record<keyof Response | "event", unknown>>;
 
+/**
+ * Error codes the tinyTouch host may return (same list in the macOS and Windows apps). They are
+ * passed through so callers can react, for example by asking for the finger again after
+ * "touchRejected". Any other value becomes "rejected".
+ */
+const HOST_ERROR_CODES: ReadonlySet<string> = new Set([
+  "busy",
+  "canceled",
+  "invalidRequest",
+  "deviceUnavailable",
+  "pairingRequired",
+  "firmwareUnsupported",
+  "touchRejected",
+  "timeout",
+  "bindingChanged",
+  "storageUnavailable",
+  "unauthorized",
+  "appUnavailable",
+]);
+
 export class TinyTouchNativeMessagingError extends Error {
   constructor(readonly code: string) {
     super("tinyTouch native messaging request failed");
@@ -86,7 +106,11 @@ export class TinyTouchNativeMessagingTransport {
         } else if (message.event !== undefined || typeof message.ok !== "boolean") {
           fail("invalidResponse");
         } else if (!message.ok) {
-          fail(message.error === "firmwareUnsupported" ? message.error : "rejected");
+          fail(
+            typeof message.error === "string" && HOST_ERROR_CODES.has(message.error)
+              ? message.error
+              : "rejected",
+          );
         } else if (
           (request.operation === "enroll" || request.operation === "unlock") &&
           (typeof message.wrappingKey !== "string" ||

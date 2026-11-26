@@ -791,6 +791,71 @@ describe("LockComponent", () => {
         expect(mockUnlockService.unlockWithDecryptedUserKey).toHaveBeenCalledWith(userId, key);
       });
 
+      const touchError = (code: string) => Object.assign(new Error(code), { code });
+
+      it("asks for the finger again after a wrong finger or a missed touch", async () => {
+        const unlock = jest
+          .fn<Promise<UserKey>, [AbortSignal, () => void]>()
+          .mockRejectedValueOnce(touchError("touchRejected"))
+          .mockImplementationOnce(async () => {
+            expect(component["securityKeyRejected"]()).toBe(true);
+            expect(component["securityKeyRequest"]).not.toBeNull();
+            throw touchError("timeout");
+          })
+          .mockResolvedValueOnce(key);
+        mockLockComponentService.getAutomaticSecurityKeyUnlock!.mockResolvedValue(unlock);
+
+        await component["handleActiveAccountChange"](mockActiveAccount);
+
+        expect(unlock).toHaveBeenCalledTimes(3);
+        expect(mockUnlockService.unlockWithDecryptedUserKey).toHaveBeenCalledWith(userId, key);
+        expect(component["securityKeyFailed"]).toBe(false);
+        expect(component["securityKeyRejected"]()).toBe(false);
+      });
+
+      it("stops asking after a few unrecognized touches and offers a retry", async () => {
+        const unlock = jest
+          .fn<Promise<UserKey>, [AbortSignal, () => void]>()
+          .mockRejectedValue(touchError("touchRejected"));
+        mockLockComponentService.getAutomaticSecurityKeyUnlock!.mockResolvedValue(unlock);
+
+        await component["handleActiveAccountChange"](mockActiveAccount);
+
+        expect(unlock).toHaveBeenCalledTimes(5);
+        expect(component["securityKeyRequest"]).toBeNull();
+        expect(component["securityKeyFailed"]).toBe(true);
+        expect(component["securityKeyNotRecognized"]).toBe(true);
+        expect(component.activeUnlockOption).toBe(UnlockOption.MasterPassword);
+      });
+
+      it("does not retry when the app or the device is unavailable", async () => {
+        const unlock = jest
+          .fn<Promise<UserKey>, [AbortSignal, () => void]>()
+          .mockRejectedValue(touchError("appUnavailable"));
+        mockLockComponentService.getAutomaticSecurityKeyUnlock!.mockResolvedValue(unlock);
+
+        await component["handleActiveAccountChange"](mockActiveAccount);
+
+        expect(unlock).toHaveBeenCalledTimes(1);
+        expect(component["securityKeyFailed"]).toBe(true);
+        expect(component["securityKeyNotRecognized"]).toBe(false);
+      });
+
+      it("does not retry after the person cancels", async () => {
+        const unlock = jest
+          .fn<Promise<UserKey>, [AbortSignal, () => void]>()
+          .mockImplementation(async () => {
+            component["cancelSecurityKeyUnlock"]();
+            throw touchError("touchRejected");
+          });
+        mockLockComponentService.getAutomaticSecurityKeyUnlock!.mockResolvedValue(unlock);
+
+        await component["handleActiveAccountChange"](mockActiveAccount);
+
+        expect(unlock).toHaveBeenCalledTimes(1);
+        expect(component["securityKeyFailed"]).toBe(false);
+      });
+
       it("discards an authentication result that arrives after cancellation", async () => {
         mockLockComponentService.getAutomaticSecurityKeyUnlock!.mockResolvedValue(
           async (signal, onTouchReady) => {

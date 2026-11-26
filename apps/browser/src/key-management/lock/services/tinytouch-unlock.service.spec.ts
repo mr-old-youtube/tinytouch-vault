@@ -11,7 +11,10 @@ import { KeyService } from "@bitwarden/key-management";
 import { SymmetricCryptoKey } from "@bitwarden/legacy-crypto";
 import { StateProvider } from "@bitwarden/state";
 
-import { TinyTouchNativeMessagingTransport } from "../../../platform/ipc/transports/tinytouch-native-messaging.transport";
+import {
+  TinyTouchNativeMessagingError,
+  TinyTouchNativeMessagingTransport,
+} from "../../../platform/ipc/transports/tinytouch-native-messaging.transport";
 
 import { TinyTouchUnlockService } from "./tinytouch-unlock.service";
 
@@ -65,6 +68,16 @@ describe("TinyTouchUnlockService", () => {
     await expect(service.unlock(userId, binding.bindingId, signal)).rejects.toThrow(
       "no longer valid",
     );
+  });
+
+  it("keeps the host error code so the lock screen can ask for the finger again", async () => {
+    await service.configure(userId, signal);
+    const binding = (await service.getBinding(userId))!;
+    transport.request.mockRejectedValueOnce(new TinyTouchNativeMessagingError("touchRejected"));
+
+    await expect(service.unlock(userId, binding.bindingId, signal)).rejects.toMatchObject({
+      code: "touchRejected",
+    });
   });
 
   it("refuses a copied binding in another account even if the host returns the same key", async () => {

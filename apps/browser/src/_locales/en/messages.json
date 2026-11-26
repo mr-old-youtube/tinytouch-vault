@@ -62,6 +62,12 @@
   "unlockWithTinyTouch": {
     "message": "Unlock with tinyTouch"
   },
+  "tinyTouchFingerNotRecognized": {
+    "message": "Fingerprint not recognized. Touch your tinyTouch again."
+  },
+  "tinyTouchTouchNotRecognized": {
+    "message": "tinyTouch did not recognize a touch. Try again, or use your master password below."
+  },
   "tinyTouchUnlockUnsuccessful": {
     "message": "tinyTouch could not unlock your vault. Check that the app is running and your device is connected, then try again."
   },

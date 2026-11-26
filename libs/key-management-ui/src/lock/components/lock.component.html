@@ -4,34 +4,17 @@
   </div>
 </ng-template>
 
-@if (securityKeyRequest) {
-  <div class="tw-flex tw-flex-col tw-items-center tw-gap-4">
-    <p
-      class="tw-mb-0 tw-text-center"
-      [class.tw-font-semibold]="securityKeyReady()"
-      [class.tw-text-success]="securityKeyReady()"
-      role="status"
-    >
-      {{ (securityKeyReady() ? "touchTinyTouchToUnlock" : "waitingForTinyTouchSensor") | i18n }}
-    </p>
-    <button
-      type="button"
-      bitButton
-      buttonType="secondary"
-      block
-      (click)="cancelSecurityKeyUnlock()"
-    >
-      {{ "cancel" | i18n }}
-    </button>
-  </div>
-} @else if (!unlockOptions || loading) {
+@if (!unlockOptions || (loading && !securityKeyRequest)) {
   <ng-container *ngTemplateOutlet="spinner"></ng-container>
 }
 
-<ng-container *ngIf="!securityKeyRequest && unlockOptions && !loading">
-  @if (activeUnlockOption !== UnlockOption.MasterPassword) {
-    <ng-container *ngTemplateOutlet="tinyTouchButton"></ng-container>
-  }
+<!-- tinyTouch comes first when this account has a tinyTouch link; other methods stay below. -->
+@if (unlockOptions && (securityKeyAvailable || securityKeyRequest)) {
+  <ng-container *ngTemplateOutlet="tinyTouchPanel"></ng-container>
+  <p class="tw-my-4 tw-text-center tw-text-muted">{{ "or" | i18n }}</p>
+}
+
+<ng-container *ngIf="unlockOptions && (!loading || securityKeyRequest)">
   <!-- Biometrics Unlock -->
   <ng-container *ngIf="activeUnlockOption === UnlockOption.Biometrics">
     <button
@@ -177,9 +160,7 @@
       (swapToPin)="swapUnlockOption(UnlockOption.Pin)"
       (prfUnlockSuccess)="onPrfUnlockSuccess($event)"
       (logOut)="logOut()"
-    >
-      <ng-container *ngTemplateOutlet="tinyTouchButton"></ng-container>
-    </bit-master-password-lock>
+    ></bit-master-password-lock>
   }
   @if (activeUnlockOption === UnlockOption.Prf) {
     <bit-unlock-via-prf (unlockSuccess)="onPrfUnlockSuccess($event)"></bit-unlock-via-prf>
@@ -187,13 +168,45 @@
   }
 </ng-container>
 
-<ng-template #tinyTouchButton>
-  @if (securityKeyAvailable) {
-    @if (securityKeyFailed) {
-      <p role="status">{{ "tinyTouchUnlockUnsuccessful" | i18n }}</p>
+<ng-template #tinyTouchPanel>
+  <div class="tw-flex tw-flex-col tw-items-center tw-gap-3">
+    @if (securityKeyRequest) {
+      @if (securityKeyRejected()) {
+        <p role="alert" class="tw-mb-0 tw-text-center tw-font-semibold tw-text-danger">
+          {{ "tinyTouchFingerNotRecognized" | i18n }}
+        </p>
+      }
+      <p
+        class="tw-mb-0 tw-text-center"
+        [class.tw-font-semibold]="securityKeyReady()"
+        [class.tw-text-success]="securityKeyReady()"
+        role="status"
+      >
+        {{ (securityKeyReady() ? "touchTinyTouchToUnlock" : "waitingForTinyTouchSensor") | i18n }}
+      </p>
+      <button
+        type="button"
+        bitButton
+        buttonType="secondary"
+        block
+        (click)="cancelSecurityKeyUnlock()"
+      >
+        {{ "cancel" | i18n }}
+      </button>
+    } @else {
+      @if (securityKeyFailed) {
+        <p role="status" class="tw-mb-0 tw-text-center">
+          {{
+            (securityKeyNotRecognized
+              ? "tinyTouchTouchNotRecognized"
+              : "tinyTouchUnlockUnsuccessful"
+            ) | i18n
+          }}
+        </p>
+      }
+      <button type="button" bitButton buttonType="primary" block (click)="retrySecurityKeyUnlock()">
+        {{ "unlockWithTinyTouch" | i18n }}
+      </button>
     }
-    <button type="button" bitButton buttonType="secondary" block (click)="retrySecurityKeyUnlock()">
-      {{ "unlockWithTinyTouch" | i18n }}
-    </button>
-  }
+  </div>
 </ng-template>

@@ -39,6 +39,39 @@ describe("TinyTouchNativeMessagingTransport", () => {
     expect(port.disconnect).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    "touchRejected",
+    "timeout",
+    "busy",
+    "appUnavailable",
+    "deviceUnavailable",
+    "bindingChanged",
+  ])("passes the host error %s through so the lock screen can react", async (code) => {
+    const result = transport.request(
+      { operation: "unlock", userId: "account", bindingId: "binding" },
+      new AbortController().signal,
+    );
+    const request = port.postMessage.mock.calls[0][0];
+    jest
+      .mocked(port.onMessage.addListener)
+      .mock.calls[0][0]({ version: 1, requestId: request.requestId, ok: false, error: code }, port);
+
+    await expect(result).rejects.toMatchObject({ code });
+  });
+
+  it("does not pass an unknown host error through", async () => {
+    const result = transport.request({ operation: "status" }, new AbortController().signal);
+    const request = port.postMessage.mock.calls[0][0];
+    jest
+      .mocked(port.onMessage.addListener)
+      .mock.calls[0][0](
+        { version: 1, requestId: request.requestId, ok: false, error: "<script>" },
+        port,
+      );
+
+    await expect(result).rejects.toMatchObject({ code: "rejected" });
+  });
+
   it("rejects a response to a different request", async () => {
     const result = transport.request({ operation: "status" }, new AbortController().signal);
     jest.mocked(port.onMessage.addListener).mock.calls[0][0](
